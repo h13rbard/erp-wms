@@ -1,0 +1,212 @@
+---
+import OperativoLayout from '../layouts/OperativoLayout.astro';
+import { DICT, type Lang } from '../i18n/translations';
+
+const defaultLang = (import.meta.env.PUBLIC_DEFAULT_LANG === 'es' ? 'es' : 'en') as Lang;
+---
+
+<OperativoLayout title="Reports & Excel Exports" activeNav="reportes">
+  <header class="mb-6">
+    <h2 data-i18n="rep_title" class="text-2xl font-bold text-slate-900">{DICT[defaultLang].rep_title}</h2>
+    <p data-i18n="rep_sub" class="text-sm text-slate-600">{DICT[defaultLang].rep_sub}</p>
+  </header>
+
+  <!-- Barra de Filtros -->
+  <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs mb-6">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label data-i18n="rep_start" class="block text-xs font-semibold text-slate-700 mb-1">{DICT[defaultLang].rep_start}</label>
+        <input id="rep-inicio" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label data-i18n="rep_end" class="block text-xs font-semibold text-slate-700 mb-1">{DICT[defaultLang].rep_end}</label>
+        <input id="rep-fin" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label data-i18n="rep_scope" class="block text-xs font-semibold text-slate-700 mb-1">{DICT[defaultLang].rep_scope}</label>
+        <select id="rep-scope" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          <option value="GLOBAL">Global (All Locations)</option>
+          <option value="SUCURSAL">Active Sidebar Location</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tarjetas de Exportación Excel / CSV -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs flex flex-col justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-mono uppercase bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-semibold">Executive P&L</span>
+        <h3 class="mt-2 text-base font-bold text-slate-900">Branch Sales, Cost & Gross Margin</h3>
+        <p class="mt-1 text-xs text-slate-500">Tickets, units sold, estimated revenue, COGS, gross profit, average ticket, and branch share %.</p>
+      </div>
+      <button id="dl-sales" data-i18n="rep_btn_sales" type="button" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-3 transition cursor-pointer">
+        {DICT[defaultLang].rep_btn_sales}
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs flex flex-col justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-mono uppercase bg-amber-50 text-amber-700 px-2 py-0.5 rounded font-semibold">FEFO & Metrc</span>
+        <h3 class="mt-2 text-base font-bold text-slate-900">Active RFID Packages & Expiration Schedule</h3>
+        <p class="mt-1 text-xs text-slate-500">All active 24-char Package UIDs, batch numbers, expiration dates, days remaining, and inventory at risk.</p>
+      </div>
+      <button id="dl-fefo" data-i18n="rep_btn_fefo" type="button" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-3 transition cursor-pointer">
+        {DICT[defaultLang].rep_btn_fefo}
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs flex flex-col justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-mono uppercase bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">Immutable Ledger</span>
+        <h3 class="mt-2 text-base font-bold text-slate-900">Full Inventory Kardex Audit Log</h3>
+        <p class="mt-1 text-xs text-slate-500">Chronological ledger of supplier receipts, multi-branch transfers, POS sales, and cycle count adjustments.</p>
+      </div>
+      <button id="dl-kardex" data-i18n="rep_btn_kardex" type="button" class="w-full rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs py-3 transition cursor-pointer">
+        {DICT[defaultLang].rep_btn_kardex}
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs flex flex-col justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-mono uppercase bg-rose-50 text-rose-700 px-2 py-0.5 rounded font-semibold">Compliance</span>
+        <h3 class="mt-2 text-base font-bold text-slate-900">Waste & Destruction Summary by Branch</h3>
+        <p class="mt-1 text-xs text-slate-500">Audit summary of destroyed/wasted units, cost loss, and incident counts ready for Metrc reconciliation.</p>
+      </div>
+      <button id="dl-waste" data-i18n="rep_btn_waste" type="button" class="w-full rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs py-3 transition cursor-pointer">
+        {DICT[defaultLang].rep_btn_waste}
+      </button>
+    </div>
+  </div>
+
+  <script is:inline>
+    const hoy = new Date();
+    const hace30 = new Date(Date.now() - 30 * 86400000);
+    document.getElementById('rep-fin').value = hoy.toISOString().slice(0, 10);
+    document.getElementById('rep-inicio').value = hace30.toISOString().slice(0, 10);
+
+    function descargarCsvExcel(filename, headers, rows) {
+      const escapeCell = (val) => {
+        const str = val === null || val === undefined ? '' : String(val);
+        return `"${str.replace(/"/g, '""')}"`;
+      };
+      const csvLines = [
+        headers.map(escapeCell).join(','),
+        ...rows.map((r) => r.map(escapeCell).join(',')),
+      ];
+      // UTF-8 BOM (\uFEFF) para que Excel abra acentos y columnas automáticamente
+      const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function getParams() {
+      const { apiUrl } = window.ERP_CONFIG;
+      const inicio = document.getElementById('rep-inicio').value;
+      const fin = document.getElementById('rep-fin').value;
+      const scope = document.getElementById('rep-scope').value;
+      const sucId = document.getElementById('global-sucursal').value;
+
+      const p = new URLSearchParams({
+        fecha_inicio: inicio,
+        fecha_fin: fin,
+        dias_caducidad: '365',
+        dias_sin_venta: '15',
+      });
+      if (scope === 'SUCURSAL' && sucId) p.set('sucursal_id', sucId);
+      return { apiUrl, p, inicio, fin };
+    }
+
+    document.getElementById('dl-sales').addEventListener('click', async () => {
+      const { apiUrl, p, inicio, fin } = getParams();
+      const res = await fetch(`${apiUrl}/dashboard/kpis?${p.toString()}`);
+      const d = await res.json();
+      descargarCsvExcel(
+        `sales_by_branch_${inicio}_to_${fin}.csv`,
+        ['Branch Code', 'Branch Name', 'Tickets', 'Units Sold', 'Estimated Revenue', 'COGS', 'Gross Profit', 'Avg Ticket', 'Share %'],
+        d.ventas.por_sucursal.map((s) => [
+          s.codigo_sucursal,
+          s.nombre_sucursal,
+          s.tickets_o_folios,
+          s.unidades_vendidas,
+          s.ingreso_estimado,
+          s.costo_vendido,
+          s.utilidad_bruta_estimada,
+          s.ticket_promedio,
+          s.participacion_porcentual,
+        ])
+      );
+    });
+
+    document.getElementById('dl-fefo').addEventListener('click', async () => {
+      const { apiUrl, p, fin } = getParams();
+      const res = await fetch(`${apiUrl}/dashboard/kpis?${p.toString()}`);
+      const d = await res.json();
+      descargarCsvExcel(
+        `fefo_rfid_packages_${fin}.csv`,
+        ['Package UID', 'Location', 'SKU', 'Product Name', 'Batch Number', 'Expiration Date', 'Days Left', 'Status', 'Available Qty', 'Value at Risk'],
+        d.proximos_a_vencer_fefo.map((x) => [
+          x.package_uid,
+          x.nombre_sucursal,
+          x.sku,
+          x.nombre_producto,
+          x.batch_number,
+          x.expiration_date,
+          x.dias_para_vencer,
+          x.semaforo,
+          x.cantidad_disponible,
+          x.valor_en_riesgo,
+        ])
+      );
+    });
+
+    document.getElementById('dl-waste').addEventListener('click', async () => {
+      const { apiUrl, p, inicio, fin } = getParams();
+      const res = await fetch(`${apiUrl}/dashboard/kpis?${p.toString()}`);
+      const d = await res.json();
+      descargarCsvExcel(
+        `waste_destruction_${inicio}_to_${fin}.csv`,
+        ['Branch', 'Waste Events', 'Units Wasted', 'Total Cost Loss'],
+        d.mermas.por_sucursal.map((m) => [
+          m.nombre_sucursal,
+          m.eventos_merma,
+          m.unidades_mermadas,
+          m.costo_perdido,
+        ])
+      );
+    });
+
+    document.getElementById('dl-kardex').addEventListener('click', async () => {
+      const { apiUrl, p, inicio, fin } = getParams();
+      const res = await fetch(`${apiUrl}/reportes/kardex?${p.toString()}`);
+      const rows = await res.json();
+      descargarCsvExcel(
+        `audit_kardex_${inicio}_to_${fin}.csv`,
+        ['ID', 'Timestamp UTC', 'Branch Code', 'Branch Name', 'Movement Type', 'Reference', 'SKU', 'Product', 'Package UID', 'Batch', 'Quantity', 'Prev Balance', 'New Balance', 'Unit Cost', 'Notes'],
+        rows.map((r) => [
+          r.id,
+          r.fecha,
+          r.sucursal_codigo,
+          r.sucursal_nombre,
+          r.tipo,
+          r.referencia_documento,
+          r.sku,
+          r.producto_nombre,
+          r.package_uid || '',
+          r.batch_number || '',
+          r.cantidad,
+          r.saldo_anterior,
+          r.saldo_nuevo,
+          r.costo_unitario,
+          r.notas || '',
+        ])
+      );
+    });
+  </script>
+</OperativoLayout>

@@ -1,0 +1,263 @@
+---
+import OperativoLayout from '../layouts/OperativoLayout.astro';
+---
+
+<OperativoLayout title="Dashboard Ejecutivo" activeNav="dashboard">
+  <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-bold text-slate-900">Dashboard Ejecutivo Multi-Sucursal</h2>
+      <p class="text-sm text-slate-600">
+        Visibilidad consolidada en tiempo real: ventas, inventario valorizado, caducidades FEFO y mermas.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="kpi-scope" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+        <option value="GLOBAL" selected>Vista Global (Almacén + 4 Tiendas)</option>
+        <option value="SUCURSAL">Solo Ubicación Activa Lateral</option>
+      </select>
+      <select id="kpi-caducidad" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+        <option value="30">Caducidad: 30 días</option>
+        <option value="60">Caducidad: 60 días</option>
+        <option value="90" selected>Caducidad: 90 días</option>
+        <option value="365">Caducidad: 365 días</option>
+      </select>
+      <button id="btn-refresh-kpi" type="button" class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs font-semibold transition cursor-pointer">
+        Actualizar KPIs
+      </button>
+    </div>
+  </header>
+
+  <!-- Tarjetas Superiores de Resumen -->
+  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ingresos del Periodo</span>
+      <div id="card-ingresos" class="mt-2 text-2xl font-bold font-mono text-slate-900">$0.00</div>
+      <div id="card-tickets" class="mt-1 text-xs text-slate-500">0 tickets procesados</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Inventario Valorizado</span>
+      <div id="card-valor-stock" class="mt-2 text-2xl font-bold font-mono text-blue-600">$0.00</div>
+      <div id="card-unidades-stock" class="mt-1 text-xs text-slate-500">0 unidades disponibles</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Alertas Stock Mínimo</span>
+      <div id="card-alertas-min" class="mt-2 text-2xl font-bold font-mono text-amber-600">0</div>
+      <div class="mt-1 text-xs text-slate-500">SKUs por debajo de mínimo</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Costo Perdido (Mermas)</span>
+      <div id="card-mermas" class="mt-2 text-2xl font-bold font-mono text-rose-600">$0.00</div>
+      <div id="card-mermas-u" class="mt-1 text-xs text-slate-500">0 unidades mermadas</div>
+    </div>
+  </section>
+
+  <!-- Fila 1: Ventas por Sucursal + Semáforo FEFO -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Bloque 1: Ventas por Sucursal -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs">
+      <h3 class="text-base font-bold text-slate-900 mb-3">1. Desempeño de Ventas por Sucursal</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase">
+              <th class="py-2 pr-3">Sucursal</th>
+              <th class="py-2 px-2 text-right">Tickets</th>
+              <th class="py-2 px-2 text-right">Unidades</th>
+              <th class="py-2 pl-2 text-right">Ingreso Est.</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-ventas" class="divide-y divide-slate-100">
+            <tr><td colspan="4" class="py-4 text-center text-slate-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Bloque 5: Semáforo de Caducidades FEFO -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs">
+      <h3 class="text-base font-bold text-slate-900 mb-3">2. Próximos a Vencer (Prioridad FEFO)</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase">
+              <th class="py-2 pr-2">Package UID</th>
+              <th class="py-2 px-2">Ubicación</th>
+              <th class="py-2 px-2">Vence</th>
+              <th class="py-2 pl-2 text-right">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-fefo" class="divide-y divide-slate-100">
+            <tr><td colspan="4" class="py-4 text-center text-slate-400">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Fila 2: Top 10 Más Vendidos + Baja Rotación + Alertas Reabastecimiento -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Top 10 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs">
+      <h3 class="text-sm font-bold text-slate-900 mb-3">3. Top Productos Más Vendidos</h3>
+      <div id="list-top10" class="space-y-2.5 text-xs">
+        <div class="text-slate-400">Cargando...</div>
+      </div>
+    </section>
+
+    <!-- Baja Rotación -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs">
+      <h3 class="text-sm font-bold text-slate-900 mb-3">4. Productos Sin Movimiento (Baja Rotación)</h3>
+      <div id="list-baja-rot" class="space-y-2.5 text-xs">
+        <div class="text-slate-400">Cargando...</div>
+      </div>
+    </section>
+
+    <!-- Alertas de Reabastecimiento -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs">
+      <h3 class="text-sm font-bold text-slate-900 mb-3">5. Alertas de Reabastecimiento (Stock Mínimo)</h3>
+      <div id="list-alertas" class="space-y-2.5 text-xs">
+        <div class="text-slate-400">Cargando...</div>
+      </div>
+    </section>
+  </div>
+
+  <script is:inline>
+    const fmtMoney = (v) =>
+      new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(v || 0));
+
+    async function cargarKpis() {
+      const { apiUrl } = window.ERP_CONFIG;
+      const scope = document.getElementById('kpi-scope').value;
+      const diasCad = document.getElementById('kpi-caducidad').value;
+      const sucId = document.getElementById('global-sucursal').value;
+
+      const params = new URLSearchParams({
+        dias_caducidad: diasCad,
+        dias_sin_venta: '15',
+      });
+      if (scope === 'SUCURSAL' && sucId) {
+        params.set('sucursal_id', sucId);
+      }
+
+      try {
+        const res = await fetch(`${apiUrl}/dashboard/kpis?${params.toString()}`);
+        const d = await res.json();
+
+        // Tarjetas superiores
+        document.getElementById('card-ingresos').textContent = fmtMoney(d.ventas.ingreso_total_periodo);
+        document.getElementById('card-tickets').textContent = `${d.ventas.total_tickets} tickets | Ticket prom: ${fmtMoney(d.ventas.ticket_promedio_global)}`;
+        document.getElementById('card-valor-stock').textContent = fmtMoney(d.inventario.valor_inventario_costo);
+        document.getElementById('card-unidades-stock').textContent = `${Number(d.inventario.unidades_totales_disponibles).toFixed(2)} unidades en ${d.inventario.total_skus_con_existencia} SKUs`;
+        document.getElementById('card-alertas-min').textContent = d.inventario.total_alertas_minimo;
+        document.getElementById('card-mermas').textContent = fmtMoney(d.mermas.costo_total_perdido);
+        document.getElementById('card-mermas-u').textContent = `${Number(d.mermas.total_unidades_mermadas).toFixed(2)} unidades en ${d.mermas.total_eventos_merma} eventos`;
+
+        // Tabla Ventas por Sucursal
+        document.getElementById('tbl-ventas').innerHTML = d.ventas.por_sucursal
+          .map(
+            (s) => `
+            <tr>
+              <td class="py-2.5 pr-3 font-medium text-slate-800">${s.codigo_sucursal} — ${s.nombre_sucursal}</td>
+              <td class="py-2.5 px-2 text-right font-mono">${s.tickets_o_folios}</td>
+              <td class="py-2.5 px-2 text-right font-mono">${Number(s.unidades_vendidas).toFixed(2)}</td>
+              <td class="py-2.5 pl-2 text-right font-mono font-semibold text-emerald-700">${fmtMoney(s.ingreso_estimado)}</td>
+            </tr>`
+          )
+          .join('');
+
+        // Tabla FEFO
+        const tblFefo = document.getElementById('tbl-fefo');
+        if (!d.proximos_a_vencer_fefo.length) {
+          tblFefo.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-slate-400">Sin paquetes próximos a vencer en esta ventana.</td></tr>';
+        } else {
+          tblFefo.innerHTML = d.proximos_a_vencer_fefo
+            .map((p) => {
+              const badgeColor =
+                p.semaforo === 'VENCIDO' || p.semaforo === 'CRITICO_30D'
+                  ? 'bg-rose-100 text-rose-800'
+                  : p.semaforo === 'PREVENTIVO_60D'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-blue-50 text-blue-700';
+              return `
+              <tr>
+                <td class="py-2 pr-2 font-mono font-semibold text-slate-800">${p.package_uid}</td>
+                <td class="py-2 px-2 text-slate-600">${p.nombre_sucursal}</td>
+                <td class="py-2 px-2 font-mono text-slate-700">${p.expiration_date} (${p.dias_para_vencer}d)</td>
+                <td class="py-2 pl-2 text-right"><span class="px-2 py-0.5 rounded font-mono text-[10px] font-semibold ${badgeColor}">${p.semaforo}</span></td>
+              </tr>`;
+            })
+            .join('');
+        }
+
+        // Top 10
+        document.getElementById('list-top10').innerHTML = d.top_10_mas_vendidos.length
+          ? d.top_10_mas_vendidos
+              .map(
+                (t) => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div>
+                  <div class="font-semibold text-slate-800">${t.nombre_producto}</div>
+                  <div class="font-mono text-[11px] text-slate-500">${t.sku}</div>
+                </div>
+                <div class="text-right font-mono">
+                  <div class="font-bold text-slate-900">${Number(t.unidades_vendidas).toFixed(2)} u</div>
+                  <div class="text-[11px] text-emerald-700">${fmtMoney(t.ingreso_estimado)}</div>
+                </div>
+              </div>`
+              )
+              .join('')
+          : '<div class="text-slate-400">Sin ventas registradas en el rango.</div>';
+
+        // Baja Rotación
+        document.getElementById('list-baja-rot').innerHTML = d.baja_rotacion.length
+          ? d.baja_rotacion
+              .map(
+                (b) => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div>
+                  <div class="font-semibold text-slate-800">${b.nombre_producto}</div>
+                  <div class="text-[11px] text-slate-500">${b.nombre_sucursal} (${b.sku})</div>
+                </div>
+                <div class="text-right font-mono">
+                  <div class="font-bold text-amber-700">${Number(b.stock_inmovilizado).toFixed(2)} u</div>
+                  <div class="text-[11px] text-slate-500">${fmtMoney(b.valor_inmovilizado)}</div>
+                </div>
+              </div>`
+              )
+              .join('')
+          : '<div class="text-slate-400">Todo el stock activo tiene rotación reciente.</div>';
+
+        // Alertas Reabastecimiento
+        document.getElementById('list-alertas').innerHTML = d.inventario.alertas_reabastecimiento.length
+          ? d.inventario.alertas_reabastecimiento
+              .map(
+                (a) => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-rose-50/70 border border-rose-100">
+                <div>
+                  <div class="font-semibold text-rose-900">${a.nombre_producto}</div>
+                  <div class="text-[11px] text-rose-700">${a.nombre_sucursal}</div>
+                </div>
+                <div class="text-right font-mono">
+                  <div class="font-bold text-rose-700">Disp: ${Number(a.stock_disponible).toFixed(2)}</div>
+                  <div class="text-[11px] text-rose-600">Mín: ${Number(a.stock_minimo).toFixed(2)}</div>
+                </div>
+              </div>`
+              )
+              .join('')
+          : '<div class="text-slate-400">Sin alertas de stock por debajo de mínimo.</div>';
+      } catch (err) {
+        console.error('Error cargando KPIs:', err);
+      }
+    }
+
+    document.getElementById('btn-refresh-kpi').addEventListener('click', cargarKpis);
+    document.getElementById('kpi-scope').addEventListener('change', cargarKpis);
+    document.getElementById('kpi-caducidad').addEventListener('change', cargarKpis);
+    window.addEventListener('sucursal-cambiada', cargarKpis);
+    cargarKpis();
+  </script>
+</OperativoLayout>

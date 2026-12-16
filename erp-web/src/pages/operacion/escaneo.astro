@@ -1,0 +1,278 @@
+---
+import OperativoLayout from '../../layouts/OperativoLayout.astro';
+---
+
+<OperativoLayout title="Terminal de Escaneo en Ráfaga RFID" activeNav="escaneo">
+  <header class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-bold text-slate-900">Terminal de Captura en Ráfaga (RFID / HID)</h2>
+      <p class="text-sm text-slate-600">
+        Escanea etiquetas Package UID de 24 caracteres de Metrc. El sistema filtra lecturas duplicadas al instante.
+      </p>
+    </div>
+    <div class="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-2xs">
+      <button
+        id="tab-conteo"
+        type="button"
+        class="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white transition"
+      >
+        Conteo Cíclico Físico
+      </button>
+      <button
+        id="tab-recepcion"
+        type="button"
+        class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
+      >
+        Recepción Proveedor
+      </button>
+    </div>
+  </header>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Panel Izquierdo: Pistola Lectora -->
+    <section class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-mono uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md font-semibold">
+          Lector Activo — Listo para Ráfaga
+        </span>
+        <button id="btn-limpiar" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium">
+          Limpiar ráfaga
+        </button>
+      </div>
+
+      <!-- Input con Auto-Focus para Pistola RFID -->
+      <div>
+        <label for="rfid-input" class="block text-xs font-semibold text-slate-700 mb-1.5">
+          Escaneo de Package UID (24 caracteres + Enter)
+        </label>
+        <input
+          id="rfid-input"
+          type="text"
+          maxlength="24"
+          autocomplete="off"
+          autofocus
+          placeholder="Ej. 1A4060300000000000000305"
+          class="w-full rounded-xl border-2 border-blue-500 bg-slate-50 px-4 py-3.5 font-mono text-lg tracking-wider uppercase text-slate-900 focus:bg-white focus:outline-none"
+        />
+        <p id="scan-feedback" class="mt-1.5 text-xs font-medium text-slate-500">
+          Esperando lectura de etiqueta...
+        </p>
+      </div>
+
+      <!-- Campos extra solo visibles en modo Recepción de Proveedor -->
+      <div id="recepcion-fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Factura / Manifiesto</label>
+          <input id="rec-ref" type="text" placeholder="FAC-PROV-2026-01" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Producto ID (UUID)</label>
+          <input id="rec-prod" type="text" value="22222222-2222-2222-2222-222222222222" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Lote (Batch Number)</label>
+          <input id="rec-lote" type="text" placeholder="LOT-2026-DEC" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Caducidad</label>
+            <input id="rec-exp" type="date" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Cant/UID</label>
+            <input id="rec-cant" type="number" step="0.0001" value="1" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Costo Unit.</label>
+            <input id="rec-costo" type="number" step="0.01" value="115.00" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista de UIDs únicos capturados -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Etiquetas Únicas Capturadas (<span id="count-unicos">0</span>)
+          </h3>
+          <span class="text-xs font-mono text-amber-600">
+            Duplicados filtrados: <strong id="count-dups">0</strong>
+          </span>
+        </div>
+        <div id="uid-list" class="max-h-64 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-slate-50/50">
+          <div class="p-4 text-center text-xs text-slate-400">Aún no hay etiquetas en la ráfaga actual.</div>
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button
+          id="btn-enviar-rafaga"
+          type="button"
+          class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm px-6 py-3 shadow-xs transition cursor-pointer"
+        >
+          Procesar Ráfaga en ERP Core
+        </button>
+      </div>
+    </section>
+
+    <!-- Panel Derecho: Resultado Transaccional / Kardex -->
+    <aside class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs flex flex-col justify-between">
+      <div>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">Bitácora de Ejecución</h3>
+        <p class="text-xs text-slate-500 mb-4">Respuesta directa del motor transaccional en Rust.</p>
+        <pre id="resultado-json" class="rounded-xl bg-slate-900 text-emerald-400 p-4 text-xs font-mono overflow-x-auto max-h-96 whitespace-pre-wrap">// Esperando envío de ráfaga...</pre>
+      </div>
+    </aside>
+  </div>
+
+  <script is:inline>
+    let modoActual = 'conteo'; // 'conteo' | 'recepcion'
+    const uidsSet = new Set();
+    let duplicadosCount = 0;
+
+    const inputRfid = document.getElementById('rfid-input');
+    const feedback = document.getElementById('scan-feedback');
+    const uidList = document.getElementById('uid-list');
+    const countUnicos = document.getElementById('count-unicos');
+    const countDups = document.getElementById('count-dups');
+    const resJson = document.getElementById('resultado-json');
+    const recFields = document.getElementById('recepcion-fields');
+
+    function renderLista() {
+      countUnicos.textContent = uidsSet.size;
+      countDups.textContent = duplicadosCount;
+      if (uidsSet.size === 0) {
+        uidList.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">Aún no hay etiquetas en la ráfaga actual.</div>';
+        return;
+      }
+      uidList.innerHTML = Array.from(uidsSet)
+        .reverse()
+        .map(
+          (uid, idx) => `
+          <div class="flex items-center justify-between px-4 py-2.5 bg-white text-xs">
+            <span class="font-mono font-semibold text-slate-800">${uid}</span>
+            <button type="button" data-uid="${uid}" class="btn-del text-slate-400 hover:text-rose-600 font-medium">Quitar</button>
+          </div>`
+        )
+        .join('');
+
+      document.querySelectorAll('.btn-del').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          uidsSet.delete(btn.dataset.uid);
+          renderLista();
+          inputRfid.focus();
+        });
+      });
+    }
+
+    inputRfid.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = inputRfid.value.trim().toUpperCase();
+        inputRfid.value = '';
+        if (!val) return;
+        if (val.length > 24) {
+          feedback.textContent = `Error: '${val}' excede 24 caracteres.`;
+          feedback.className = 'mt-1.5 text-xs font-semibold text-rose-600';
+          return;
+        }
+        if (uidsSet.has(val)) {
+          duplicadosCount++;
+          feedback.textContent = `Duplicado ignorado en ráfaga: ${val}`;
+          feedback.className = 'mt-1.5 text-xs font-semibold text-amber-600';
+        } else {
+          uidsSet.add(val);
+          feedback.textContent = `Capturado OK: ${val}`;
+          feedback.className = 'mt-1.5 text-xs font-semibold text-emerald-600';
+        }
+        renderLista();
+      }
+    });
+
+    document.getElementById('tab-conteo').addEventListener('click', () => {
+      modoActual = 'conteo';
+      recFields.classList.add('hidden');
+      recFields.classList.remove('grid');
+      document.getElementById('tab-conteo').className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white transition';
+      document.getElementById('tab-recepcion').className = 'px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      inputRfid.focus();
+    });
+
+    document.getElementById('tab-recepcion').addEventListener('click', () => {
+      modoActual = 'recepcion';
+      recFields.classList.remove('hidden');
+      recFields.classList.add('grid');
+      document.getElementById('tab-recepcion').className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white transition';
+      document.getElementById('tab-conteo').className = 'px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      inputRfid.focus();
+    });
+
+    document.getElementById('btn-limpiar').addEventListener('click', () => {
+      uidsSet.clear();
+      duplicadosCount = 0;
+      renderLista();
+      inputRfid.focus();
+    });
+
+    document.getElementById('btn-enviar-rafaga').addEventListener('click', async () => {
+      if (uidsSet.size === 0) {
+        alert('Escanea al menos un Package UID antes de enviar.');
+        return;
+      }
+      const sucursalId = document.getElementById('global-sucursal').value;
+      const { apiUrl, usuarioDefaultId } = window.ERP_CONFIG;
+      const uids = Array.from(uidsSet);
+
+      let endpoint = `${apiUrl}/conteos/ciclico-rafaga`;
+      let body = {
+        sucursal_id: sucursalId,
+        usuario_id: usuarioDefaultId,
+        package_uids_escaneados: uids,
+        aplicar_ajuste_automatico: false,
+      };
+
+      if (modoActual === 'recepcion') {
+        endpoint = `${apiUrl}/recepciones/proveedor`;
+        const ref = document.getElementById('rec-ref').value.trim() || `REC-${Date.now()}`;
+        const prodId = document.getElementById('rec-prod').value.trim();
+        const lote = document.getElementById('rec-lote').value.trim();
+        const exp = document.getElementById('rec-exp').value || null;
+        const cant = document.getElementById('rec-cant').value || '1';
+        const costo = document.getElementById('rec-costo').value || '0';
+
+        body = {
+          sucursal_id: sucursalId,
+          usuario_id: usuarioDefaultId,
+          referencia_documento: ref,
+          notas: 'Recepción en ráfaga RFID desde terminal web',
+          items: uids.map((uid) => ({
+            producto_id: prodId,
+            package_uid: uid,
+            batch_number: lote,
+            expiration_date: exp,
+            cantidad: cant,
+            costo_unitario: costo,
+          })),
+        };
+      }
+
+      resJson.textContent = '// Procesando transacción en PostgreSQL...';
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        resJson.textContent = JSON.stringify(data, null, 2);
+        if (res.ok) {
+          uidsSet.clear();
+          duplicadosCount = 0;
+          renderLista();
+        }
+      } catch (err) {
+        resJson.textContent = `Error de red: ${err.message}`;
+      }
+    });
+  </script>
+</OperativoLayout>

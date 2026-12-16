@@ -1,0 +1,51 @@
+# ==========================================
+# 1. SECRETOS Y VARIABLES DE ENTORNO (CRÍTICO)
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# ==========================================
+# 2. RUST / CARGO (erp-core)
+# ==========================================
+/target/
+target/
+**/*.rs.bk
+*.pdb
+Cargo.lock
+
+# ==========================================
+# 3. NODE / ASTRO / TAILWIND (erp-web)
+# ==========================================
+node_modules/
+dist/
+.astro/
+.output/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==========================================
+# 4. BASE DE DATOS, DUMPS Y ARCHIVOS DE PRUEBA
+# ==========================================
+*.sql.bak
+*.dump
+*.csv
+*.xlsx
+!migrations/*.sql
+!erp_core_db.sql
+
+# ==========================================
+# 5. IDEs Y SISTEMA OPERATIVO (Fedora / Cursor)
+# ==========================================
+.vscode/
+.cursor/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store

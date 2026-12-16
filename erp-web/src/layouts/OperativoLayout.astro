@@ -1,0 +1,197 @@
+---
+import { DICT, type Lang } from '../i18n/translations';
+import '../styles/global.css';
+interface Props {
+  title: string;
+  activeNav: 'dashboard' | 'escaneo' | 'traspasos' | 'mermas' | 'conciliacion' | 'reportes' | 'caja';
+}
+
+const { title, activeNav } = Astro.props;
+const defaultLang = (import.meta.env.PUBLIC_DEFAULT_LANG === 'es' ? 'es' : 'en') as Lang;
+const modoPosCaja = import.meta.env.PUBLIC_MODO_POS_CAJA === 'true';
+const modoMetrc = import.meta.env.PUBLIC_MODO_METRC !== 'false';
+const apiUrl = import.meta.env.PUBLIC_API_URL || 'http://127.0.0.1:3000/api/v1';
+
+const navItems = [
+  { id: 'dashboard', i18n: 'nav_dashboard', href: '/', visible: true, badge: 'KPIs' },
+  { id: 'escaneo', i18n: 'nav_escaneo', href: '/operacion/escaneo', visible: true, badge: 'HID' },
+  { id: 'traspasos', i18n: 'nav_traspasos', href: '/operacion/traspasos', visible: true, badge: null },
+  { id: 'mermas', i18n: 'nav_mermas', href: '/operacion/mermas', visible: true, badge: 'METRC' },
+  { id: 'conciliacion', i18n: 'nav_conciliacion', href: '/operacion/conciliacion', visible: modoMetrc, badge: 'CSV' },
+  { id: 'reportes', i18n: 'nav_reportes', href: '/reportes', visible: true, badge: 'XLS' },
+  { id: 'caja', i18n: 'nav_caja', href: '/pos/caja', visible: modoPosCaja, badge: 'POS' },
+].filter((item) => item.visible);
+---
+
+<!doctype html>
+<html lang={defaultLang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} | ERP Core</title>
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col md:flex-row">
+    <aside class="w-full md:w-72 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col justify-between shrink-0">
+      <div>
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div>
+            <span data-i18n="brand_sub" class="text-xs font-mono uppercase tracking-wider text-blue-600 font-semibold">
+              {DICT[defaultLang].brand_sub}
+            </span>
+            <h1 data-i18n="brand_title" class="text-base font-bold text-slate-900 leading-tight">
+              {DICT[defaultLang].brand_title}
+            </h1>
+          </div>
+
+          <!-- Switch EN / ES -->
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+            <button type="button" data-set-lang="en" class="lang-btn px-2 py-0.5 text-[11px] font-mono font-bold rounded cursor-pointer">EN</button>
+            <button type="button" data-set-lang="es" class="lang-btn px-2 py-0.5 text-[11px] font-mono font-bold rounded cursor-pointer">ES</button>
+          </div>
+        </div>
+
+        <!-- Selector Dinámico de Sucursal desde PostgreSQL -->
+        <div class="p-4 border-b border-slate-100 bg-slate-50/70">
+          <label for="global-sucursal" data-i18n="active_location" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+            {DICT[defaultLang].active_location}
+          </label>
+          <select
+            id="global-sucursal"
+            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-600 focus:outline-none"
+          >
+            <option value="11111111-1111-1111-1111-111111111111">Loading locations...</option>
+          </select>
+        </div>
+
+        <nav class="p-3 space-y-1">
+          {navItems.map((item) => (
+            <a
+              href={item.href}
+              class:list={[
+                'flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors',
+                activeNav === item.id
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+              ]}
+            >
+              <span data-i18n={item.i18n}>{DICT[defaultLang][item.i18n]}</span>
+              {item.badge && (
+                <span
+                  class:list={[
+                    'text-[10px] font-mono px-1.5 py-0.5 rounded',
+                    activeNav === item.id ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600',
+                  ]}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </a>
+          ))}
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-slate-100 text-xs text-slate-500 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="flex items-center gap-1.5">
+            <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="api-status-text" data-i18n="api_online">{DICT[defaultLang].api_online}</span>
+          </span>
+          <span class="font-mono font-semibold text-emerald-700">
+            {modoPosCaja ? 'ERP + POS' : 'WMS + METRC'}
+          </span>
+        </div>
+        <div class="truncate font-mono text-[11px] text-slate-400">{apiUrl}</div>
+      </div>
+    </aside>
+
+    <main class="flex-1 p-5 md:p-8 max-w-7xl w-full mx-auto">
+      <slot />
+    </main>
+
+    <script is:inline define:vars={{ apiUrl, defaultLang, DICT }}>
+      window.ERP_CONFIG = {
+        apiUrl,
+        defaultLang,
+        usuarioDefaultId: '44444444-4444-4444-4444-444444444444',
+        sucursales: [],
+        productos: [],
+      };
+
+      function applyLanguage(lang) {
+        localStorage.setItem('erp_lang', lang);
+        window.ERP_CONFIG.lang = lang;
+        document.documentElement.lang = lang;
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (DICT[lang] && DICT[lang][key]) {
+            el.textContent = DICT[lang][key];
+          }
+        });
+
+        document.querySelectorAll('.lang-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-set-lang') === lang;
+          btn.className = active
+            ? 'lang-btn px-2 py-0.5 text-[11px] font-mono font-bold rounded bg-blue-600 text-white cursor-pointer'
+            : 'lang-btn px-2 py-0.5 text-[11px] font-mono font-bold rounded text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+
+        window.dispatchEvent(new CustomEvent('idioma-cambiado', { detail: lang }));
+      }
+
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyLanguage(btn.getAttribute('data-set-lang')));
+      });
+
+      const initialLang = localStorage.getItem('erp_lang') || defaultLang;
+      applyLanguage(initialLang);
+
+      async function inicializarCatalogos() {
+        const dot = document.getElementById('api-status-dot');
+        const txt = document.getElementById('api-status-text');
+        const selectSuc = document.getElementById('global-sucursal');
+
+        try {
+          const [resSuc, resProd] = await Promise.all([
+            fetch(`${apiUrl}/catalogos/sucursales`),
+            fetch(`${apiUrl}/catalogos/productos`),
+          ]);
+
+          if (!resSuc.ok || !resProd.ok) throw new Error('HTTP error');
+
+          const sucursales = await resSuc.json();
+          const productos = await resProd.json();
+          window.ERP_CONFIG.sucursales = sucursales;
+          window.ERP_CONFIG.productos = productos;
+
+          if (selectSuc && Array.isArray(sucursales) && sucursales.length > 0) {
+            const saved = localStorage.getItem('erp_sucursal_activa');
+            selectSuc.innerHTML = sucursales
+              .map((s) => `<option value="${s.id}">${s.codigo} — ${s.nombre}</option>`)
+              .join('');
+            if (saved && sucursales.some((s) => s.id === saved)) {
+              selectSuc.value = saved;
+            }
+          }
+
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          txt.setAttribute('data-i18n', 'api_online');
+          txt.textContent = DICT[window.ERP_CONFIG.lang].api_online;
+
+          window.dispatchEvent(new CustomEvent('catalogos-listos', { detail: { sucursales, productos } }));
+        } catch (err) {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          txt.setAttribute('data-i18n', 'api_offline');
+          txt.textContent = DICT[window.ERP_CONFIG.lang].api_offline;
+        }
+      }
+
+      document.getElementById('global-sucursal')?.addEventListener('change', (e) => {
+        localStorage.setItem('erp_sucursal_activa', e.target.value);
+        window.dispatchEvent(new CustomEvent('sucursal-cambiada', { detail: e.target.value }));
+      });
+
+      inicializarCatalogos();
+    </script>
+  </body>
+</html>
